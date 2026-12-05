@@ -72,7 +72,12 @@ create policy "public read supermarkets" on supermarkets for select using (true)
 drop policy if exists "public read promotions" on promotions;
 create policy "public read promotions" on promotions for select using (true);
 
-grant select on promotion_ranking to anon, authenticated;
+-- Rechten (expliciet, ook als Supabase dat niet automatisch doet)
+grant usage on schema public to anon, authenticated, service_role;
+grant select on supermarkets, promotions, promotion_ranking to anon, authenticated;
+grant all on supermarkets, promotions, scrape_runs to service_role;
+grant select on promotion_ranking to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- Supermarkten
 insert into supermarkets (name, website, color) values
