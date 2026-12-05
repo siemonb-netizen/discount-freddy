@@ -30,8 +30,9 @@ export function parseRobots(txt) {
       if (cur && (k === "allow" || k === "disallow")) cur.rules.push({ allow: k === "allow", path: v });
     }
   }
-  const mine = groups.find((g) => g.agents.some((a) => a !== "*" && "discountfreddybot".includes(a)));
-  return (mine || groups.find((g) => g.agents.includes("*")) || { rules: [] }).rules;
+  // Alle groepen voor onze bot samenvoegen; zijn er geen, dan alle "*"-groepen (sommige sites hebben er meerdere)
+  const mine = groups.filter((g) => g.agents.some((a) => a !== "*" && "discountfreddybot".includes(a)));
+  return (mine.length ? mine : groups.filter((g) => g.agents.includes("*"))).flatMap((g) => g.rules);
 }
 
 function toRegex(p) {
