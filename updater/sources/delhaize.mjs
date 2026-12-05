@@ -1,6 +1,6 @@
-// Delhaize: de site laadt promo's via een GraphQL-API met een "persisted query hash".
-// Die hash moet eenmalig in de browser (netwerk-tab) opgezocht worden; tot dan uitgeschakeld.
+// Delhaize: de promopagina laadt producten pas in de browser via een beveiligde GraphQL-API
+// (met CSRF-bescherming). Die omzeilen we niet, dus deze bron staat uit.
 export const name = "delhaize";
 export const enabled = false;
-export const disabledReason = "GraphQL-query nog op te zoeken in de browser";
+export const disabledReason = "promo's enkel via beveiligde API; niet omzeilen";
 export async function fetchPromos() { return []; }

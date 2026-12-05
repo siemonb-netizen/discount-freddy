@@ -1,38 +1,40 @@
-// Lidl België: weekpromo's via de zoek-API die de website zelf gebruikt.
-// ONGETEST vanuit de bouwomgeving (lidl.be was daar niet bereikbaar); eerste GitHub Actions-run bevestigt het.
-import { politeFetch, num, parseRange, addDays } from "../lib/polite.mjs";
+// Lidl België: de pagina "Acties van de week". Elke product-tegel bevat zijn gegevens als JSON
+// in het attribuut data-grid-data (server-side meegestuurd). Geen zoek-API: robots.txt verbiedt ?offset= en sort=.
+import { politeFetch, addDays, isoDay } from "../lib/polite.mjs";
 
 export const name = "lidl";
-const BASE = "https://www.lidl.be/q/api/search?assortment=BE&locale=nl_BE&version=v2.0.0";
-const PAGE = 48, MAX = 600;
+const PAGES = ["https://www.lidl.be/c/nl-BE/store/acties-deze-week/a10082242"];
+
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const fromUnix = (t) => (t ? isoDay(new Date(t * 1000)) : null);
+
+export function parseLidl(html, pageUrl = PAGES[0]) {
+  const out = [];
+  for (const m of html.matchAll(/data-grid-data="([^"]*)"/g)) {
+    let d; try { d = JSON.parse(decode(m[1])); } catch { continue; }
+    const price = d.price || {};
+    const now = +price.price, old = +(price.oldPrice ?? price.discount?.deletedPrice);
+    if (!(now > 0) || !(old > now)) continue; // enkel echte kortingen
+    const v2 = d.stockAvailability?.badgeInfoV2?.[0];
+    out.push({
+      supermarket: "Lidl",
+      external_id: String(d.productId || d.erpNumber || d.itemId || d.canonicalUrl),
+      product: String(d.fullTitle || d.title || "").trim(),
+      category: d.category || d.keyfacts?.analyticsCategory || null,
+      promo_type: price.discount?.discountText || (price.discount?.percentageDiscount ? `-${price.discount.percentageDiscount}%` : null),
+      regular_price: old, promo_price: now,
+      unit: price.packaging?.text || price.basePrice?.text || null,
+      valid_from: fromUnix(d.storeStartDate || v2?.validFrom),
+      valid_until: fromUnix(d.storeEndDate || v2?.validUntil) || addDays(6),
+      url: d.canonicalUrl ? new URL(d.canonicalUrl, pageUrl).href : pageUrl,
+    });
+  }
+  return out;
+}
 
 export async function fetchPromos() {
   const out = [];
-  for (let offset = 0; offset < MAX; offset += PAGE) {
-    const res = await politeFetch(`${BASE}&offset=${offset}&fetchsize=${PAGE}&sort=relevancy&discountFilter=true`, { headers: { Accept: "application/json" } });
-    const json = await res.json();
-    const items = json.items || [];
-    for (const it of items) {
-      const d = it.gridbox?.data || it.data || it;
-      const price = d.price || {};
-      const now = num(price.price), old = num(price.oldPrice ?? price.discount?.deletedPrice);
-      if (!(now > 0) || !(old > now)) continue; // enkel echte kortingen
-      const badge = [...(d.stockAvailability?.badgeInfo?.badges || []), ...(d.ribbons || [])].map((b) => b.text).join(" ");
-      const range = parseRange(badge);
-      out.push({
-        supermarket: "Lidl",
-        external_id: d.productId || d.erpNumber || d.itemId || d.canonicalUrl,
-        product: (d.fullTitle || d.title || d.keyfacts?.title || "").trim(),
-        category: d.category || d.keyfacts?.supplementalDescription || null,
-        promo_type: price.discount?.discountText || (price.discount?.percentageDiscount ? `-${price.discount.percentageDiscount}%` : null),
-        regular_price: old, promo_price: now,
-        unit: price.packaging?.text || price.basePrice?.text || null,
-        valid_from: range?.from, valid_until: range?.until || addDays(6),
-        url: d.canonicalUrl ? new URL(d.canonicalUrl, "https://www.lidl.be").href : null,
-      });
-    }
-    if (items.length < PAGE) break;
-  }
-  if (!out.length) throw new Error("geen promo's gevonden: structuur van de Lidl-API veranderd?");
+  for (const page of PAGES) out.push(...parseLidl(await (await politeFetch(page)).text(), page));
+  if (!out.length) throw new Error("geen promo's gevonden: structuur van lidl.be veranderd?");
   return out;
 }
