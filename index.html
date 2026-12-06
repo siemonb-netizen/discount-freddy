@@ -1,87 +1,219 @@
 <!DOCTYPE html>
-<html lang="nl-BE">
+<html lang="nl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1d1d1b">
-  <title>Discount Freddy – de beste supermarktpromo's</title>
-  <meta name="description" content="Alle supermarktpromoties per dag, gerangschikt op korting.">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Promo Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="style.css">
+
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <div class="brand">Discount <span>Freddy</span></div>
-      <nav class="datebar" aria-label="Kies een dag">
-        <button id="prevDay" class="arrow" aria-label="Vorige dag">‹</button>
-        <label class="datepick">
-          <span id="dateLabel">Vandaag</span>
-          <input id="dateInput" type="date" aria-label="Kies een datum">
-        </label>
-        <button id="nextDay" class="arrow" aria-label="Volgende dag">›</button>
-      </nav>
+<div class="sheet" id="sheet">
+
+  <div class="hero" id="hero">
+    <img src="img/hero.jpg" alt="Superette Freddy">
+  </div>
+
+  <div class="inner">
+
+  <!-- ===================== AUTH ===================== -->
+  <section class="screen active" id="screen-auth">
+    <h1 class="headline">Welkom bij Promo Radar</h1>
+    <p class="lede">Log in of maak een gratis account aan. Je voorkeuren en boodschappenlijstjes worden dan bewaard op jouw eigen account — overal waar je inlogt.</p>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" type="button" id="auth-tab-login">Inloggen</button>
+      <button class="auth-tab" type="button" id="auth-tab-signup">Account aanmaken</button>
     </div>
-  </header>
 
-  <main class="wrap">
-    <!-- Winkel radar -->
-    <section id="view-radar" class="view">
-      <div id="storeChips" class="chips" aria-label="Supermarkten"></div>
-      <div class="filters">
-        <input id="search" type="search" placeholder="Zoek een product…" aria-label="Zoek een product">
-        <select id="category" aria-label="Categorie"><option value="">Alle categorieën</option></select>
-        <select id="sort" aria-label="Sorteer">
-          <option value="discount_pct">Hoogste korting %</option>
-          <option value="savings">Meeste besparing €</option>
-          <option value="promo_price">Laagste prijs</option>
-          <option value="valid_until">Loopt eerst af</option>
-        </select>
+    <label class="field-label" for="auth-email">E-mailadres</label>
+    <input type="email" id="auth-email" placeholder="jij@voorbeeld.be" autocomplete="email">
+    <label class="field-label" for="auth-password">Wachtwoord</label>
+    <input type="password" id="auth-password" placeholder="Minstens 6 tekens" autocomplete="current-password">
+    <div class="auth-err" id="auth-err"></div>
+    <div class="auth-msg" id="auth-msg"></div>
+    <button class="primary" id="btn-auth-submit" type="button">Inloggen</button>
+  </section>
+
+  <!-- ===================== ONBOARDING: INTRO ===================== -->
+  <section class="screen" id="screen-intro">
+    <h1 class="headline">Welke supermarkt in jouw buurt heeft nu de beste promo's voor jou?</h1>
+    <p class="lede">We vragen eerst je locatie, daarna 8 flitsvragen over wat je meestal koopt — in totaal maar <strong>1 minuut 20</strong>. Dit is eenmalig: we onthouden je antwoorden, daarna ga je voortaan meteen naar de app.</p>
+
+    <div class="pill-row">
+      <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>8 vragen · 80 sec · eenmalig</span>
+      <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Gebruikt je locatie</span>
+    </div>
+
+    <button class="primary" id="btn-start">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      START
+    </button>
+    <button class="link-btn" id="btn-skip-to-app" type="button">Of sla over en ga direct naar de app →</button>
+  </section>
+
+  <!-- ===================== ONBOARDING: LOCATING ===================== -->
+  <section class="screen" id="screen-locating">
+    <div class="locating-wrap">
+      <div class="spinner" aria-hidden="true"></div>
+      <div class="locating-title" id="locating-title">Locatie bepalen…</div>
+      <div class="loc-status" id="loc-status" aria-live="polite"></div>
+      <button class="link-btn" id="btn-skip-location" type="button">Doorgaan zonder locatie</button>
+    </div>
+  </section>
+
+  <!-- ===================== ONBOARDING: QUIZ ===================== -->
+  <section class="screen" id="screen-quiz">
+    <div class="quiz-head">
+      <span class="qnum" id="qnum">VRAAG 1 / 8</span>
+      <span class="qtimer" id="qtimer">10s</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <h2 class="qtitle" id="qtitle">Wat koop je het vaakst?</h2>
+    <p class="qhint">Meerdere keuzes mogelijk.</p>
+    <div class="options" id="options" role="group" aria-labelledby="qtitle"></div>
+    <button class="primary" id="btn-next" type="button">Volgende</button>
+    <button class="link-btn" id="btn-skip-quiz" type="button">Vragenlijst overslaan →</button>
+  </section>
+
+  <!-- ===================== APP SHELL (shown after onboarding, every time after) ===================== -->
+  <div id="app-shell" style="display:none;">
+
+    <div class="topbar">
+      <div class="day-picker" id="day-picker">
+        <button class="day-btn day-arrow" type="button" id="day-prev" aria-label="Vorige dag">‹</button>
+        <button class="day-btn active day-label" type="button" id="day-label-btn" aria-label="Kies een datum">📅 <span id="day-label">Vandaag</span></button>
+        <button class="day-btn day-arrow" type="button" id="day-next" aria-label="Volgende dag">›</button>
+        <input type="date" class="day-date-input" id="day-date-input" tabindex="-1" aria-hidden="true">
       </div>
-      <p id="status" class="status"></p>
-      <ol id="list" class="list"></ol>
+      <button class="loc-btn" id="loc-btn" type="button">📍 <span class="lbl" id="loc-btn-label">Mijn locatie</span> ▾</button>
+    </div>
+
+    <section class="screen active" id="screen-results">
+      <h1 class="headline" style="font-size:23px;">Jouw promo-ranking</h1>
+      <div class="results-sub" id="results-sub">GEBASEERD OP JE ANTWOORDEN</div>
+      <div class="category-recap" id="category-recap"></div>
+      <div id="store-list"></div>
+      <button class="secondary" id="btn-redo-quiz">Vragenlijst opnieuw invullen</button>
+
+      <div class="disclaimer">
+        * De promo's worden elke nacht automatisch opgehaald van de publieke actiepagina's van de winkels (nu Aldi en Lidl). Colruyt, Okay en Spar staan er niet in: hun gebruiksvoorwaarden verbieden het automatisch uitlezen van hun site. Delhaize, Carrefour en Albert Heijn volgen zodra er een toegelaten bron is. Het gaat om de keten-brede folderacties (niet per filiaal); de gekozen dag bovenaan bepaalt welke acties geldig zijn. Klik op een product of op "Bekijk de echte winkelfolder" om de actie bij de winkel zelf na te kijken. De afstand tot de winkels wordt nog niet berekend.
+      </div>
+
     </section>
 
-    <!-- Boodschappenlijst -->
-    <section id="view-list" class="view" hidden>
-      <h2>Boodschappenlijst</h2>
-      <form id="listForm" class="addrow">
-        <input id="listInput" placeholder="Iets toevoegen…" aria-label="Product toevoegen">
-        <button class="btn">Toevoegen</button>
-      </form>
-      <ul id="shopList" class="plain"></ul>
-      <p id="listSummary" class="status"></p>
-      <button id="clearDone" class="btn ghost" hidden>Afgevinkte items wissen</button>
+    <section class="screen" id="screen-lists">
+      <h1 class="headline" style="font-size:23px;">Mijn boodschappenlijstjes</h1>
+      <p class="lede" style="margin-bottom:14px;">Maak een lijstje, sla het op, en zie meteen welke winkel in jouw buurt daar de meeste promo's voor heeft.</p>
+
+      <button class="secondary" id="btn-new-list" type="button" style="margin-bottom:14px;">+ Nieuw lijstje</button>
+
+      <div class="new-list-form" id="new-list-form" style="display:none;">
+        <label class="field-label" for="new-list-name">Naam van het lijstje</label>
+        <input type="text" id="new-list-name" placeholder="Bv. Weekboodschappen">
+
+        <label class="field-label">Product toevoegen</label>
+        <div class="item-row">
+          <input type="text" id="new-item-name" placeholder="Begin te typen…" list="product-suggestions" autocomplete="off">
+          <button type="button" id="btn-add-item">+</button>
+        </div>
+        <div class="auto-cat-label" id="auto-cat-label">Categorie wordt automatisch herkend.</div>
+        <div class="draft-items" id="draft-items"></div>
+
+        <div class="quiz-suggest" id="quiz-suggest" style="display:none;">
+          <div class="sg-title">Suggesties op basis van jouw vragenlijst</div>
+          <div class="quiz-suggest-chips" id="quiz-suggest-chips"></div>
+        </div>
+
+        <button class="primary" id="btn-save-list" type="button">Lijstje opslaan</button>
+        <button class="link-btn" id="btn-cancel-list" type="button">Annuleren</button>
+      </div>
+
+      <div id="lists-status" class="loc-status" style="margin-bottom:10px;"></div>
+      <div id="lists-container"></div>
+      <datalist id="product-suggestions"></datalist>
     </section>
 
-    <!-- Favoriete producten -->
-    <section id="view-favs" class="view" hidden>
-      <h2>Favoriete producten</h2>
-      <p class="status">Tik op ☆ bij een promo om een product te volgen. Hier zie je of het op de gekozen dag in promo is.</p>
-      <ul id="favList" class="plain"></ul>
+    <section class="screen" id="screen-favs">
+      <h1 class="headline" style="font-size:23px;">Favoriete producten</h1>
+      <p class="lede" style="margin-bottom:14px;">Bewaar de producten die je altijd koopt. We tonen meteen waar ze op de gekozen dag in promo zijn.</p>
+
+      <div class="new-list-form">
+        <label class="field-label" for="fav-input">Product toevoegen</label>
+        <div class="item-row">
+          <input type="text" id="fav-input" placeholder="Bv. koffie, kipfilet, chips…" list="product-suggestions" autocomplete="off">
+          <button type="button" id="btn-add-fav">+</button>
+        </div>
+        <div class="quiz-suggest" id="fav-suggest" style="display:none;">
+          <div class="sg-title">Uit jouw vragenlijst</div>
+          <div class="quiz-suggest-chips" id="fav-suggest-chips"></div>
+        </div>
+      </div>
+
+      <div id="favs-status" class="loc-status" style="margin-bottom:10px;"></div>
+      <div id="favs-container"></div>
     </section>
 
-    <!-- Mijn profiel -->
-    <section id="view-profile" class="view" hidden>
-      <h2>Mijn profiel</h2>
-      <label class="field">Naam <input id="profName" autocomplete="nickname"></label>
-      <fieldset class="field">
-        <legend>Mijn winkels</legend>
-        <div id="profStores" class="checks"></div>
-      </fieldset>
-      <label class="toggle"><input id="profOnlyMine" type="checkbox"> Toon in Winkel radar enkel mijn winkels</label>
-      <p class="status">Je profiel, lijst en favorieten worden alleen op dit toestel bewaard.</p>
-      <button id="resetAll" class="btn ghost">Alles wissen op dit toestel</button>
+    <section class="screen" id="screen-profile">
+      <h1 class="headline" style="font-size:23px;">Mijn profiel</h1>
+      <div class="results-sub" id="profile-email"></div>
+
+      <div class="list-card">
+        <div class="lname">Mijn adressen</div>
+        <div class="lmeta">Voor de locatiekeuze bovenaan</div>
+        <label class="field-label" for="prof-home">Thuisadres</label>
+        <input type="text" id="prof-home" placeholder="Straat, nummer, gemeente">
+        <label class="field-label" for="prof-work">Werkadres</label>
+        <input type="text" id="prof-work" placeholder="Straat, nummer, gemeente">
+        <button class="primary" id="btn-save-profile" type="button" style="padding:11px;">Opslaan</button>
+        <div class="loc-status" id="profile-status"></div>
+      </div>
+
+      <div class="list-card">
+        <div class="lname">Mijn voorkeuren</div>
+        <div class="lmeta" id="profile-prefs-meta"></div>
+        <div class="category-recap" id="profile-cats" style="margin-bottom:6px;"></div>
+        <button class="secondary" id="btn-profile-quiz" type="button">Vragenlijst opnieuw invullen</button>
+      </div>
+
+      <button class="secondary" id="btn-profile-logout" type="button">Uitloggen</button>
     </section>
-  </main>
 
-  <nav class="bottomnav" aria-label="Hoofdmenu">
-    <button data-view="radar" class="active"><span class="ico">📡</span>Winkel radar</button>
-    <button data-view="list"><span class="ico">🛒</span>Boodschappenlijst<b id="listBadge" class="badge" hidden></b></button>
-    <button data-view="favs"><span class="ico">⭐</span>Favoriete producten</button>
-    <button data-view="profile"><span class="ico">👤</span>Mijn profiel</button>
-  </nav>
+  </div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  </div>
+
+  <!-- ===================== BOTTOM NAV ===================== -->
+  <div class="bottom-nav" id="bottom-nav" style="display:none;">
+    <button class="bn-btn active" id="bn-radar" type="button"><span class="bn-ico">📡</span>Winkel radar</button>
+    <button class="bn-btn" id="bn-lists" type="button"><span class="bn-ico">🛒</span>Boodschap&shy;penlijst</button>
+    <button class="bn-btn" id="bn-favs" type="button"><span class="bn-ico">⭐</span>Favoriete producten</button>
+    <button class="bn-btn" id="bn-profile" type="button"><span class="bn-ico">👤</span>Mijn profiel</button>
+  </div>
+
+  <!-- ===================== LOCATION MODAL ===================== -->
+  <div class="modal-overlay" id="loc-modal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-title">Kies je locatie</div>
+      <button class="modal-opt" type="button" data-mode="gps">📍 Mijn locatie<span class="sub">GPS</span></button>
+      <button class="modal-opt" type="button" data-mode="home">🏠 Mijn thuisadres<span class="sub" id="home-sub">nog niet ingesteld</span></button>
+      <button class="modal-opt" type="button" data-mode="work">💼 Mijn werkadres<span class="sub" id="work-sub">nog niet ingesteld</span></button>
+      <button class="modal-opt" type="button" data-mode="tohome">🚗 Op weg naar huis<span class="sub">onderweg</span></button>
+      <button class="modal-opt" type="button" data-mode="towork">🚗 Op weg naar werk<span class="sub">onderweg</span></button>
+      <div id="addr-form-wrap"></div>
+      <button class="link-btn" id="loc-modal-close" type="button">Sluiten</button>
+      <button class="link-btn logout-link" id="btn-logout" type="button">Uitloggen</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+
 </body>
 </html>
