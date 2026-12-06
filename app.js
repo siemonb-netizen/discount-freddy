@@ -698,7 +698,12 @@
     try{
       if (authMode === "login"){
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) el("auth-err").textContent = "Inloggen mislukt: " + error.message;
+        if (error){
+          const m = error.message || "";
+          el("auth-err").textContent = /not confirmed/i.test(m) ? "Je e-mailadres is nog niet bevestigd: klik eerst op de link in de bevestigingsmail."
+            : /invalid login/i.test(m) ? "E-mail of wachtwoord klopt niet."
+            : ("Inloggen mislukt: " + m);
+        }
       } else {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
         if (error){
@@ -712,6 +717,27 @@
       el("auth-err").textContent = "Er ging iets mis. Probeer opnieuw.";
     }
     el("btn-auth-submit").disabled = false;
+  }
+
+  async function handleGoogleLogin(){
+    el("auth-err").textContent = "";
+    if (!supabase){ el("auth-err").textContent = "De inlogservice is niet beschikbaar (app nog niet gekoppeld)."; return; }
+    el("btn-google").disabled = true;
+    try{
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: location.origin + location.pathname }
+      });
+      if (error){
+        el("auth-err").textContent = /provider is not enabled|Unsupported provider/i.test(error.message)
+          ? "Inloggen met Google staat nog niet aan in Supabase."
+          : ("Google-login mislukt: " + error.message);
+        el("btn-google").disabled = false;
+      }
+    } catch(e){
+      el("auth-err").textContent = "Google-login mislukt. Probeer opnieuw.";
+      el("btn-google").disabled = false;
+    }
   }
 
   async function handleLogout(){
@@ -1004,6 +1030,7 @@
   el("auth-tab-login").addEventListener("click", () => setAuthMode("login"));
   el("auth-tab-signup").addEventListener("click", () => setAuthMode("signup"));
   el("btn-auth-submit").addEventListener("click", handleAuthSubmit);
+  el("btn-google").addEventListener("click", handleGoogleLogin);
   el("auth-password").addEventListener("keydown", (e) => { if (e.key === "Enter") handleAuthSubmit(); });
   el("btn-logout").addEventListener("click", handleLogout);
 
