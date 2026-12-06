@@ -13,7 +13,7 @@ const TIMEOUT_MS = 120_000;
 async function sb(pathAndQuery, init = {}) {
   const res = await fetch(`${URL_}/rest/v1/${pathAndQuery}`, {
     ...init,
-    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", ...init.headers },
+    headers: { apikey: KEY, ...(KEY.startsWith("eyJ") ? { Authorization: `Bearer ${KEY}` } : {}), "Content-Type": "application/json", ...init.headers },
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
   return res.status === 204 ? null : res.json().catch(() => null);
