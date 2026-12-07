@@ -571,3 +571,18 @@
   .ld-none{ font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); }
   .ld-more{ flex-basis: 100%; margin-top: 4px; }
   .ld-tip{ font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft); margin: 4px 0 12px; }
+
+/* ---------- Onderbalk altijd vast onderaan (mobiel / app) ---------- */
+html, body{ overscroll-behavior-y: none; }
+.bottom-nav{
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 460px;
+  z-index: 40;
+}
+#app-shell{ padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* Toetsenbord open (tekstveld actief): onderbalk even weg, zodat hij niet midden in beeld springt */
+body:has(input:not([type=checkbox]):not([type=radio]):focus, textarea:focus, select:focus) .bottom-nav{ display: none !important; }
