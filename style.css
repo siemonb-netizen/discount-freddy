@@ -535,3 +535,39 @@
   .bn-btn{ font-size: 10px; }
   .day-label{ min-width: 80px; }
 }
+
+  /* Zoeksuggesties (autocomplete) */
+  .ac-wrap{ position: relative; }
+  .ac-box{
+    position: absolute; left: 0; right: 44px; top: calc(100% + 2px); z-index: 50;
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.18); max-height: 300px; overflow-y: auto;
+  }
+  .ac-head{ font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--ink-soft); padding: 7px 10px 3px; letter-spacing: .04em; text-transform: uppercase; }
+  .ac-item{ display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; cursor: pointer; font-size: 14px; border-top: 1px solid #eee; }
+  .ac-item:first-child, .ac-head + .ac-item{ border-top: none; }
+  .ac-item:hover, .ac-item.active{ background: #FFF6C2; }
+  .ac-name{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ac-name strong{ color: var(--navy); }
+  .ac-count{ flex: none; font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--red); background: #FDE7EA; border-radius: 100px; padding: 2px 7px; }
+
+  /* Boodschappenlijst: detailweergave met winkels per product */
+  .list-card-click{ cursor: pointer; }
+  .list-actions .btn-open-list{ font-weight: 700; color: var(--navy); }
+  .ld-head{ margin-bottom: 10px; }
+  .ld-back{ border: none; background: none; padding: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--navy); cursor: pointer; margin-bottom: 6px; }
+  .ld-title{ font-family: var(--font-display); font-size: 23px; color: var(--navy); }
+  .ld-card{ padding-top: 4px; padding-bottom: 4px; }
+  .ld-row{ display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 10px; padding: 10px 0; border-top: 1.5px dashed #c9c9c9; }
+  .ld-row:first-child{ border-top: none; }
+  .ld-prod{ flex: 1 1 40%; min-width: 0; }
+  .ld-expandable .ld-prod{ cursor: pointer; }
+  .ld-expandable .ld-pname::after{ content: " ▾"; font-size: 11px; color: var(--ink-soft); }
+  .ld-pname{ font-weight: 700; font-size: 15px; }
+  .ld-pcat{ font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); }
+  .ld-stores{ flex: 0 1 55%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .ld-store{ font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-decoration: none; color: var(--ink); background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 100px; padding: 2px 8px; white-space: nowrap; }
+  .ld-store b{ color: var(--red); }
+  .ld-none{ font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); }
+  .ld-more{ flex-basis: 100%; margin-top: 4px; }
+  .ld-tip{ font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft); margin: 4px 0 12px; }

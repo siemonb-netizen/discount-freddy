@@ -117,7 +117,7 @@
 
   const emptyProfile = () => ({ quizDone:false, answeredCats:[], answeredProducts:[], homeAddress:"", workAddress:"", favorites:[] });
   let profile = emptyProfile();
-  let selectedDate = todayNoon();
+  let selectedDate = defaultShoppingDay();
   let locMode = "gps"; // gps|home|work|tohome|towork
   let pendingAddrField = null; // "home" | "work" while editing in modal
 
@@ -283,9 +283,26 @@
     return list;
   }
 
+  /* Producten uit de vragenlijst komen automatisch bij de favorieten (zonder dubbels). */
+  function addQuizProductsToFavs(){
+    profile.favorites = profile.favorites || [];
+    const have = new Set(profile.favorites.map(f => String(f).toLowerCase()));
+    let added = 0;
+    (profile.answeredProducts || []).forEach(e => {
+      const name = e && e.product ? String(e.product).trim() : "";
+      if (!name || name === "Geen voorkeur" || have.has(name.toLowerCase())) return;
+      profile.favorites.push(name);
+      have.add(name.toLowerCase());
+      added++;
+    });
+    if (uid){ try{ localStorage.setItem("df-quizfavs-" + uid, "1"); } catch(e){} }
+    return added;
+  }
+
   async function finishOnboarding(){
     profile.answeredCats = collectAnsweredCats();
     profile.answeredProducts = collectAnsweredProducts();
+    addQuizProductsToFavs();
     profile.quizDone = true;
     if (coords) locMode = "gps";
     await saveProfile();
@@ -308,6 +325,17 @@
 
   /* ---------------- Day picker (‹ datum ›, standaard vandaag) ---------------- */
   function todayNoon(){ const d = new Date(); d.setHours(12,0,0,0); return d; }
+  /* Standaarddag: vandaag, tenzij alle winkels al dicht zijn.
+     Aanname (geen openingsuren in de data): supermarkten sluiten om 20:00 en zijn op zondag dicht.
+     Na 20:00 of op zondag springt de kiezer naar de eerstvolgende open dag. */
+  function defaultShoppingDay(){
+    const CLOSING_HOUR = 20;
+    const now = new Date();
+    const d = todayNoon();
+    if (now.getHours() >= CLOSING_HOUR || d.getDay() === 0) d.setDate(d.getDate() + 1);
+    while (d.getDay() === 0) d.setDate(d.getDate() + 1);
+    return d;
+  }
   function ymd(d){
     return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
   }
@@ -466,6 +494,136 @@
     dl.insertAdjacentHTML("beforeend", html);
   }
 
+  /* ---------------- Zoeksuggesties terwijl je typt (zoals Google) ---------------- */
+  const BASE_PRODUCTS = ("Melk,Halfvolle melk,Volle melk,Yoghurt,Griekse yoghurt,Platte kaas,Kaas,Gouda,Emmental,Mozzarella,Brie,Camembert,Feta,Parmezaan,Geraspte kaas,Boter,Margarine,Room,Kookroom,Slagroom,Eieren,Pudding,Skyr,Chocolademelk," +
+    "Brood,Stokbrood,Volkoren brood,Pistolets,Croissants,Koffiekoeken,Wafels,Pannenkoeken,Beschuit,Toast,Wraps,Pita," +
+    "Kipfilet,Kippenbouten,Kip,Gehakt,Varkensgehakt,Rundsgehakt,Biefstuk,Steak,Spek,Spekblokjes,Hamburgers,Worsten,Chipolata,Ham,Gekookte ham,Salami,Paté,Kalkoen,Varkenshaasje,Kotelet,Zalm,Zalmfilet,Kabeljauw,Tonijn,Garnalen,Scampi,Vissticks,Mosselen," +
+    "Tomaten,Komkommer,Paprika,Sla,Ijsbergsla,Wortelen,Uien,Look,Aardappelen,Broccoli,Bloemkool,Courgette,Champignons,Prei,Spinazie,Witloof,Avocado,Appels,Peren,Bananen,Druiven,Aardbeien,Sinaasappels,Mandarijnen,Citroenen,Kiwi,Ananas,Mango,Blauwe bessen,Frambozen,Meloen,Salade," +
+    "Pasta,Spaghetti,Penne,Lasagne,Rijst,Couscous,Noedels,Bloem,Suiker,Olijfolie,Olie,Azijn,Mayonaise,Ketchup,Mosterd,Pastasaus,Tomatensaus,Soep,Bouillon,Ontbijtgranen,Cornflakes,Muesli,Havermout,Choco,Confituur,Honing,Pindakaas,Speculoospasta," +
+    "Cola,Frisdrank,Limonade,Bronwater,Bruiswater,Water,Fruitsap,Sinaasappelsap,Appelsap,Ice tea,Energy drink,Bier,Pils,Speciaalbier,Wijn,Rode wijn,Witte wijn,Rosé,Cava,Prosecco,Champagne,Koffie,Koffiebonen,Koffiecapsules,Thee," +
+    "Chips,Chocolade,Pralines,Koekjes,Speculoos,Noten,Nootjes,Snoep,Chocoladerepen,Crackers,Popcorn,Gummies,Drop," +
+    "Wasmiddel,Wasverzachter,Afwasmiddel,Vaatwastabletten,Allesreiniger,Toiletpapier,Keukenrol,Zakdoeken,Vuilniszakken,Shampoo,Douchegel,Zeep,Tandpasta,Tandenborstel,Deodorant,Luiers,Vochtige doekjes,Scheermesjes," +
+    "Pizza,Frieten,Diepvriesfrieten,Kroketten,IJs,Roomijs,Diepvriesgroenten,Kant-en-klare maaltijden,Lasagne,Bami,Nasi,Kattenvoer,Hondenvoer").split(",");
+  const SUGGEST_STOP = new Set(("voor,met,zonder,van,per,stuks,stuk,pack,gram,liter,flessen,fles,blik,blikken,doos,pak,zak,variant,diverse,verschillende,smaken,soorten,assortiment,keuze,naar,mini,maxi,extra,plus,nieuw,bio,the,and,original,classic,zero,light,lidl,aldi,delhaize,carrefour,colruyt").split(","));
+  let suggestIndex = null, suggestIndexKey = null;
+
+  function buildSuggestIndex(){
+    const key = String(liveDayKey) + ":" + livePromos.length + ":" + (profile.favorites || []).length;
+    if (suggestIndex && suggestIndexKey === key) return suggestIndex;
+    const map = new Map(); // lower -> {name, count, kind}
+    const add = (name, kind) => {
+      name = String(name || "").trim();
+      if (!name || name === "Geen voorkeur") return;
+      const k = name.toLowerCase();
+      if (!map.has(k)) map.set(k, { name, kind, count: 0, lower: k });
+    };
+    BASE_PRODUCTS.forEach(n => add(n, 0));
+    KNOWN_PRODUCTS.forEach(kp => add(kp.name, 0));
+    (profile.favorites || []).forEach(f => add(f, 0));
+    // Woorden die vaak in de promo's voorkomen (bv. merken of producttypes)
+    const wordCount = new Map();
+    livePromos.forEach(p => {
+      const seen = new Set();
+      String(p.name || "").split(/[^A-Za-zÀ-ÿ'-]+/).forEach(w => {
+        const lw = w.toLowerCase();
+        if (lw.length < 4 || SUGGEST_STOP.has(lw) || seen.has(lw)) return;
+        seen.add(lw);
+        const e = wordCount.get(lw) || { w, n: 0 };
+        e.n++; wordCount.set(lw, e);
+      });
+    });
+    wordCount.forEach(e => { if (e.n >= 3) add(e.w.charAt(0).toUpperCase() + e.w.slice(1).toLowerCase(), 0); });
+    // Tel per suggestie in hoeveel promo's ze voorkomt
+    map.forEach(item => { item.count = livePromos.reduce((n, p) => n + (matchesWanted(p.name, [item.name]) ? 1 : 0), 0); });
+    // Volledige promonamen als extra suggesties
+    livePromos.forEach(p => add(p.name, 1));
+    map.forEach(item => { if (item.kind === 1 && !item.count) item.count = 1; });
+    suggestIndex = Array.from(map.values());
+    suggestIndexKey = key;
+    return suggestIndex;
+  }
+
+  function getSuggestions(query, limit){
+    const q = String(query || "").trim().toLowerCase();
+    const idx = buildSuggestIndex();
+    if (!q){
+      return idx.filter(i => i.kind === 0 && i.count > 0).sort((a,b) => b.count - a.count).slice(0, limit);
+    }
+    const scored = [];
+    idx.forEach(i => {
+      let m;
+      if (i.lower.startsWith(q)) m = 0;
+      else if (i.lower.split(/[^a-zà-ÿ0-9]+/).some(w => w.startsWith(q))) m = 1;
+      else if (q.length >= 3 && i.lower.includes(q)) m = 2;
+      else return;
+      if (i.lower === q) return;
+      scored.push({ i, m });
+    });
+    scored.sort((a,b) => (a.m - b.m) || (a.i.kind - b.i.kind) || (b.i.count - a.i.count) || (a.i.name.length - b.i.name.length));
+    return scored.slice(0, limit).map(x => x.i);
+  }
+
+  function attachAutocomplete(input, onPick){
+    if (!input) return;
+    input.removeAttribute("list");
+    const wrap = input.parentNode;
+    wrap.classList.add("ac-wrap");
+    const box = document.createElement("div");
+    box.className = "ac-box";
+    box.setAttribute("role", "listbox");
+    box.style.display = "none";
+    wrap.appendChild(box);
+    let items = [], active = -1, loadingTried = false;
+
+    const hl = (name, q) => {
+      if (!q) return esc(name);
+      const i = name.toLowerCase().indexOf(q);
+      if (i < 0) return esc(name);
+      return esc(name.slice(0, i)) + "<strong>" + esc(name.slice(i, i + q.length)) + "</strong>" + esc(name.slice(i + q.length));
+    };
+    const close = () => { box.style.display = "none"; active = -1; };
+    const render = () => {
+      const q = input.value.trim().toLowerCase();
+      items = getSuggestions(q, 8);
+      if (!items.length){ close(); return; }
+      box.innerHTML = (q ? "" : '<div class="ac-head">Vaak in promo</div>') + items.map((it, n) =>
+        '<div class="ac-item' + (n === active ? " active" : "") + '" role="option" data-n="' + n + '">' +
+        '<span class="ac-name">' + hl(it.name, q) + '</span>' +
+        (it.count && it.kind === 0 ? '<span class="ac-count">' + it.count + ' promo' + (it.count === 1 ? "" : "'s") + '</span>' : "") +
+        '</div>').join("");
+      box.style.display = "block";
+    };
+    const pick = (n) => {
+      const it = items[n];
+      if (!it) return;
+      input.value = it.name;
+      close();
+      onPick(it.name);
+    };
+    const ensureData = () => {
+      if (livePromos.length || loadingTried) return;
+      loadingTried = true;
+      Promise.resolve(loadLiveData()).then(() => { if (document.activeElement === input) render(); }).catch(() => {});
+    };
+    input.addEventListener("focus", () => { ensureData(); render(); });
+    input.addEventListener("input", () => { active = -1; render(); });
+    input.addEventListener("blur", () => setTimeout(close, 150));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && active < 0) close();
+      if (box.style.display === "none") return;
+      if (e.key === "ArrowDown"){ e.preventDefault(); active = Math.min(items.length - 1, active + 1); render(); }
+      else if (e.key === "ArrowUp"){ e.preventDefault(); active = Math.max(-1, active - 1); render(); }
+      else if (e.key === "Enter" && active >= 0){ e.preventDefault(); e.stopImmediatePropagation(); pick(active); }
+      else if (e.key === "Escape"){ close(); }
+    }, true);
+    box.addEventListener("mousedown", (e) => {
+      const itEl = e.target.closest(".ac-item");
+      if (!itEl) return;
+      e.preventDefault();
+      pick(Number(itEl.getAttribute("data-n")));
+    });
+  }
+
   /* ---------------- Product matching ---------------- */
   function wordsOf(str){
     return String(str || "").toLowerCase().split(/[^a-z0-9à-ÿ]+/i)
@@ -511,7 +669,9 @@
   }
 
   function wantedFromProfile(){
-    return (profile.answeredProducts || []).map(e => e.product).concat(profile.favorites || []);
+    const all = (profile.answeredProducts || []).map(e => e.product).concat(profile.favorites || []);
+    const seen = new Set();
+    return all.filter(p => { const k = String(p).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   }
 
   async function renderResultsFromProfile(){
@@ -791,6 +951,12 @@
     uid = session.user.id;
     userEmail = session.user.email;
     const had = await loadProfile();
+    // Bestaande profielen: quizproducten eenmalig overnemen als favorieten.
+    let merged = false;
+    try{ merged = localStorage.getItem("df-quizfavs-" + uid) === "1"; } catch(e){}
+    if (had && profile.quizDone && !merged){
+      if (addQuizProductsToFavs() > 0) await saveProfile();
+    }
     if (had && profile.quizDone){
       enterApp("radar");
     } else {
@@ -888,6 +1054,71 @@
     } catch(e){ return false; }
   }
 
+  let openListId = null;
+
+  function showListsOverviewChrome(show){
+    ["btn-new-list"].forEach(i => { const n = el(i); if (n) n.style.display = show ? "" : "none"; });
+    if (!show){ const f = el("new-list-form"); if (f) f.style.display = "none"; }
+  }
+
+  /* Detail van één lijstje: per product rechts de winkels die het in promo hebben */
+  function renderListDetail(entry, container){
+    const data = entry.data || entry;
+    const items = data.items || [];
+    const head = document.createElement("div");
+    head.className = "ld-head";
+    head.innerHTML =
+      '<button type="button" class="ld-back">‹ Alle lijstjes</button>' +
+      '<div class="ld-title">' + esc(data.name || "Naamloos lijstje") + '</div>' +
+      '<div class="lmeta">' + items.length + ' product' + (items.length===1?'':'en') + ' · promo\'s voor ' + esc(dayLabel().toLowerCase()) + '</div>';
+    head.querySelector(".ld-back").addEventListener("click", () => { openListId = null; refreshListsUI(); window.scrollTo(0,0); });
+    container.appendChild(head);
+    if (liveError){ const er = document.createElement("div"); er.className = "loc-status"; er.textContent = liveError; container.appendChild(er); }
+    if (!items.length){ container.insertAdjacentHTML("beforeend", '<div class="empty-state">Dit lijstje is leeg.</div>'); return; }
+
+    const storeTotals = {};
+    const card = document.createElement("div");
+    card.className = "list-card ld-card";
+    items.forEach(it => {
+      const hits = promosForProduct(it.product);
+      const byStore = {};
+      hits.forEach(p => { if (!byStore[p.store] || p.pct > byStore[p.store].pct) byStore[p.store] = p; });
+      const stores = Object.values(byStore).sort((a,b) => b.pct - a.pct);
+      stores.forEach(p => { storeTotals[p.store] = (storeTotals[p.store] || 0) + 1; });
+      const row = document.createElement("div");
+      row.className = "ld-row";
+      row.innerHTML =
+        '<div class="ld-prod"><div class="ld-pname">' + esc(it.product) + '</div>' +
+        '<div class="ld-pcat">' + esc(CATEGORY_LABELS[it.cat] || "") + '</div></div>' +
+        '<div class="ld-stores">' + (stores.length ? stores.map(p =>
+          '<a class="ld-store" href="' + esc(p.url || storeUrl(p.store)) + '" target="_blank" rel="noopener" title="' + esc(p.name) + '">' +
+          esc(p.store) + (p.pct ? ' <b>-' + Math.round(p.pct) + '%</b>' : '') + '</a>').join("")
+          : '<span class="ld-none">geen promo</span>') + '</div>';
+      if (hits.length){
+        row.classList.add("ld-expandable");
+        const more = document.createElement("div");
+        more.className = "promo-list ld-more";
+        more.style.display = "none";
+        more.innerHTML = hits.slice(0,6).map(p => promoItemHtml(p, storeUrl(p.store), true)).join("");
+        row.querySelector(".ld-prod").addEventListener("click", () => { more.style.display = more.style.display === "none" ? "grid" : "none"; });
+        row.appendChild(more);
+      }
+      card.appendChild(row);
+    });
+    const tops = Object.entries(storeTotals).sort((a,b) => b[1]-a[1]);
+    if (tops.length){
+      const sum = document.createElement("div");
+      sum.className = "list-best";
+      sum.innerHTML = '<span>Meeste promo\'s voor dit lijstje:</span><span class="lb-store">' + esc(tops[0][0]) + ' · ' + tops[0][1] + ' van ' + items.length + ' producten</span>';
+      container.appendChild(sum);
+    }
+    container.appendChild(card);
+    const tip = document.createElement("div");
+    tip.className = "ld-tip";
+    tip.textContent = "Tik op een product om de promo's te zien, of op een winkel om naar de promo te gaan.";
+    container.appendChild(tip);
+  }
+
   async function refreshListsUI(){
     const status = el("lists-status");
     const container = el("lists-container");
@@ -901,6 +1132,10 @@
     const lists = await loadLists();
     if (currentView !== "lists") return;
     container.innerHTML = "";
+    const openEntry = openListId ? lists.find(e => e.id === openListId) : null;
+    showListsOverviewChrome(!openEntry);
+    if (openEntry){ renderListDetail(openEntry, container); return; }
+    openListId = null;
     if (!lists.length){
       container.innerHTML = '<div class="empty-state">Nog geen lijstjes opgeslagen. Maak er hierboven een aan.</div>';
       return;
@@ -924,9 +1159,15 @@
         '<div class="list-items-tags">' + (tagsHtml || '<span class="litag">leeg</span>') + '</div>' +
         (best ? ('<div class="list-best"><span>Beste winkel voor dit lijstje:</span><span class="lb-store">' + esc(best.name) + ' · ' + pct + '% match · -' + best.avgDiscount + '% gem.</span></div>') : "") +
         '<div class="list-actions">' +
+          '<button type="button" class="btn-open-list">Bekijk promo\'s per product ›</button>' +
           '<button type="button" class="btn-del-list">Verwijderen</button>' +
         '</div>';
-      card.querySelector(".btn-del-list").addEventListener("click", async () => {
+      card.classList.add("list-card-click");
+      const open = () => { openListId = id; refreshListsUI(); };
+      card.querySelector(".btn-open-list").addEventListener("click", (e) => { e.stopPropagation(); open(); });
+      card.addEventListener("click", (e) => { if (!e.target.closest("button")) open(); });
+      card.querySelector(".btn-del-list").addEventListener("click", async (e) => {
+        e.stopPropagation();
         card.style.opacity = "0.5";
         const ok = await deleteList(id);
         if (ok) refreshListsUI(); else card.style.opacity = "1";
@@ -948,7 +1189,7 @@
   el("btn-redo-quiz").addEventListener("click", () => { showOnboardingScreen("intro"); });
 
   el("bn-radar").addEventListener("click", () => showApp("radar"));
-  el("bn-lists").addEventListener("click", () => showApp("lists"));
+  el("bn-lists").addEventListener("click", () => { openListId = null; showApp("lists"); });
   el("bn-favs").addEventListener("click", () => showApp("favs"));
   el("bn-profile").addEventListener("click", () => showApp("profile"));
 
@@ -1005,6 +1246,7 @@
     const cat = detectCategory(name);
     el("auto-cat-label").innerHTML = "Categorie: <strong>" + esc(CATEGORY_LABELS[cat]) + "</strong> (automatisch)";
   });
+  el("new-item-name").addEventListener("keydown", (e) => { if (e.key === "Enter") el("btn-add-item").click(); });
   el("btn-add-item").addEventListener("click", () => {
     const name = el("new-item-name").value.trim();
     if (!name) return;
@@ -1035,6 +1277,8 @@
   el("btn-logout").addEventListener("click", handleLogout);
 
   buildProductDatalist();
+  attachAutocomplete(el("fav-input"), (name) => { addFav(name); el("fav-input").value = ""; });
+  attachAutocomplete(el("new-item-name"), () => { el("btn-add-item").click(); });
   updateDayButtons();
   initSupabase();
 })();

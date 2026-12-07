@@ -2,13 +2,13 @@
 // eigen bestanden achter de hand als je even geen netwerk hebt.
 // Alleen eigen bestanden (zelfde origin) worden gecachet: Supabase, Google-login,
 // fonts en CDN gaan altijd rechtstreeks naar het netwerk.
-const CACHE = "df-v6";
+const CACHE = "df-v7";
 const CORE = [
   "./",
   "index.html",
-  "style.css?v=6",
-  "config.js?v=6",
-  "app.js?v=6",
+  "style.css?v=7",
+  "config.js?v=7",
+  "app.js?v=7",
   "img/hero.jpg",
   "img/icon-192.png",
   "img/icon-512.png",
