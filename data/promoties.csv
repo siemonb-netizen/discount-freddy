@@ -1,3 +1,7 @@
 supermarkt;product;categorie;promo;normale_prijs;promo_prijs;eenheid;van;tot;link
 # Voorbeeld (verwijder het # om te activeren):
 # Lidl;Aardbeien 500 g;Fruit;-50%;3,99;1,99;per doos;2026-12-07;2026-12-13;
+Lidl;MASTERPRO Airfryer;Non-food;-33%;59.99;39.99;per stuk;2026-12-07;2026-12-13;https://www.lidl.be/nl
+Lidl;SILVERCREST Espressomachine pastelgroen;Non-food;-29%;62.99;44.99;per stuk;2026-12-07;2026-12-13;https://www.lidl.be/nl
+Lidl;SILVERCREST Elektrische koffiemolen pastel;Non-food;-58%;11.99;4.99;per stuk;2026-12-07;2026-12-13;https://www.lidl.be/nl
+Lidl;PARKSIDE Gereedschapskoffer met accuschroevendraaier;Non-food;-33%;29.99;19.99;per stuk;2026-12-07;2026-12-13;https://www.lidl.be/nl
