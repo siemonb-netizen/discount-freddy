@@ -55,7 +55,13 @@ export async function politeFetch(url, init = {}) {
   const wait = (lastHit.get(u.host) || 0) + DELAY_MS - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastHit.set(u.host, Date.now());
-  const res = await fetch(url, { ...init, headers: { "User-Agent": UA, "Accept-Language": "nl-BE,nl;q=0.9", ...init.headers } });
+  let res;
+  try {
+    res = await fetch(url, { ...init, headers: { "User-Agent": UA, "Accept-Language": "nl-BE,nl;q=0.9", ...init.headers } });
+  } catch (e) {
+    const c = e.cause; // "fetch failed" zegt niets: toon de echte reden (bv. ECONNRESET, timeout, te grote headers)
+    throw new Error(`${u.host}: ${e.message}${c ? ` (${[c.code, c.message].filter(Boolean).join(": ")})` : ""}`);
+  }
   if (!res.ok) throw new Error(`${u.host} gaf ${res.status}`);
   return res;
 }
