@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
-      - run: node updater/run.mjs
+      - run: node --max-http-header-size=65536 updater/run.mjs
         env:
           TZ: Europe/Brussels
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
